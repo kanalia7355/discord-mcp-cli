@@ -1,6 +1,6 @@
 {
   "name": "@djsk/discord-mcp",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "MCP server for Discord operations, with bot, webhook and OAuth2 auth",
   "keywords": [
     "discord",
