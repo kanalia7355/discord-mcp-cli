@@ -43,13 +43,19 @@ export const createServerFactory = ({
   transport,
 }: ServerFactoryOptions) => {
   const acceptUserTokenRisk = settings.DISCORD_MCP_ACCEPT_USER_TOKEN_RISK
+  // With a single allowed profile every call uses it, so it is the server
+  // profile too: its type chooses the tools, whatever DISCORD_PROFILE or the
+  // config default says.
+  const allowedProfiles = settings.DISCORD_MCP_ALLOWED_PROFILES
+  const serverProfileName =
+    allowedProfiles?.size === 1 ? [...allowedProfiles][0] : settings.DISCORD_PROFILE
 
   // Tools are chosen for the server profile's type. When no profile can be
   // selected yet, serve the bot tools so each call reports what is missing.
   const profileType = (() => {
     try {
       return selectProfile({
-        profileName: settings.DISCORD_PROFILE,
+        profileName: serverProfileName,
         acceptUserTokenRisk,
         config,
         env,
@@ -82,7 +88,7 @@ export const createServerFactory = ({
   const clients = createProfileClients({
     config,
     env,
-    defaultProfileName: settings.DISCORD_PROFILE,
+    defaultProfileName: serverProfileName,
     acceptUserTokenRisk,
     clientVersion: packageJson.version,
     allowedMentions: settings.DISCORD_MCP_ALLOWED_MENTIONS ?? config?.allowedMentions,
