@@ -154,12 +154,25 @@ export const createRateLimiter = ({
         : Promise.race([
             queued,
             new Promise<never>((_resolve, reject) => {
-              if (signal.aborted) reject(signal.reason)
-              else signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+              if (signal.aborted) {
+                reject(signal.reason)
+                return
+              }
+              const onAbort = () => reject(signal.reason)
+              signal.addEventListener('abort', onAbort, { once: true })
+              // The listener is only needed while this request can still be
+              // cancelled; drop it once the queued send settles.
+              void queued.then(
+                () => signal.removeEventListener('abort', onAbort),
+                () => signal.removeEventListener('abort', onAbort),
+              )
             }),
           ])
-    // The queue only orders requests; each caller handles its own failure through `result`.
-    const settled = result.then(
+    // The queue only orders requests; each caller handles its own failure through
+    // `result`. Derive `settled` from `queued`, not the abort race, so cancelling
+    // a queued request rejects its caller at once without letting the next
+    // request on the route start before the one ahead of it has finished.
+    const settled = queued.then(
       () => undefined,
       () => undefined,
     )

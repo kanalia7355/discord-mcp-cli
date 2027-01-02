@@ -214,4 +214,35 @@ describe('createRateLimiter', () => {
     await first
     expect(server.sentAt).toEqual([0])
   })
+  it('keeps the route ordered when a queued request is cancelled', async () => {
+    const limiter = createRateLimiter()
+    const events: string[] = []
+    const slow = async () => {
+      events.push('first sent')
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      events.push('first answered')
+      return new Response(null)
+    }
+    const cancelledSend = async () => {
+      events.push('cancelled sent')
+      return new Response(null)
+    }
+    const thirdSend = async () => {
+      events.push('third sent')
+      return new Response(null)
+    }
+    const first = limiter.schedule('GET', '/channels/1/messages', slow)
+    const controller = new AbortController()
+    const second = limiter.schedule('GET', '/channels/1/messages', cancelledSend, controller.signal)
+    const rejected = expect(second).rejects.toThrow('cancelled')
+    await vi.advanceTimersByTimeAsync(100)
+    controller.abort(new Error('cancelled'))
+    await rejected
+    const third = limiter.schedule('GET', '/channels/1/messages', thirdSend)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(events).toEqual(['first sent'])
+    await vi.advanceTimersByTimeAsync(5000)
+    await Promise.all([first, third])
+    expect(events).toEqual(['first sent', 'first answered', 'third sent'])
+  })
 })
